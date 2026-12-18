@@ -349,6 +349,26 @@ async function syncCatalogFromPanelDb() {
           PLANS_DATA[cat] = data.plansByCategory[cat];
         }
       });
+      if (data.homepageConfig) {
+        if (data.homepageConfig.defaultPriceMode === 'real' || data.homepageConfig.defaultPriceMode === 'sketch') {
+          currentPriceMode = data.homepageConfig.defaultPriceMode;
+          const btnSketch = document.getElementById('btnModeSketch');
+          const btnReal = document.getElementById('btnModeReal');
+          if (btnSketch && btnReal) {
+            btnSketch.classList.toggle('active', currentPriceMode === 'sketch');
+            btnReal.classList.toggle('active', currentPriceMode === 'real');
+          }
+        }
+        if (Array.isArray(data.homepageConfig.heroCards)) {
+          const heroPriceEls = document.querySelectorAll('.hero-cards-grid .price-amount[data-real]');
+          data.homepageConfig.heroCards.forEach((hc, idx) => {
+            if (heroPriceEls[idx] && hc && hc.fromPrice) {
+              heroPriceEls[idx].setAttribute('data-real', hc.fromPrice);
+            }
+          });
+        }
+        updateAllPriceElements();
+      }
       renderPlans(currentCategory);
     }
   } catch {

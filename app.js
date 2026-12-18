@@ -340,37 +340,61 @@ let wizardState = {
 
 async function syncCatalogFromPanelDb() {
   try {
-    const res = await fetch(PANEL_BRIDGE_URL, { method: 'GET', mode: 'cors' });
+    const res = await fetch(`${PANEL_BRIDGE_URL}?_ts=${Date.now()}`, {
+      method: 'GET',
+      mode: 'cors',
+      cache: 'no-store',
+    });
     if (!res.ok) return;
     const data = await res.json();
-    if (data && data.ok && data.plansByCategory) {
-      ['combos', 'ofertas', 'fibra', 'movil', 'tv', 'terminales', 'esim'].forEach((cat) => {
+    if (!data || !data.ok) return;
+
+    const testBanner = document.getElementById('mcTestModeBanner');
+    if (testBanner) {
+      testBanner.hidden = data.mode !== 'test';
+    }
+    document.body.classList.toggle('is-test-mode', data.mode === 'test');
+
+    if (data.plansByCategory) {
+      ['combos', 'ofertas', 'fibra', 'movil', 'tv', 'empresas', 'terminales', 'esim'].forEach((cat) => {
         if (Array.isArray(data.plansByCategory[cat]) && data.plansByCategory[cat].length > 0) {
           PLANS_DATA[cat] = data.plansByCategory[cat];
         }
       });
-      if (data.homepageConfig) {
-        if (data.homepageConfig.defaultPriceMode === 'real' || data.homepageConfig.defaultPriceMode === 'sketch') {
-          currentPriceMode = data.homepageConfig.defaultPriceMode;
-          const btnSketch = document.getElementById('btnModeSketch');
-          const btnReal = document.getElementById('btnModeReal');
-          if (btnSketch && btnReal) {
-            btnSketch.classList.toggle('active', currentPriceMode === 'sketch');
-            btnReal.classList.toggle('active', currentPriceMode === 'real');
+
+      const empresasPlans = data.plansByCategory.empresas;
+      if (Array.isArray(empresasPlans) && empresasPlans.length > 0) {
+        const empPriceEls = document.querySelectorAll('.empresas-cards-side .price-amount[data-real]');
+        empresasPlans.forEach((empPlan, idx) => {
+          if (empPriceEls[idx] && empPlan && empPlan.realPrice) {
+            empPriceEls[idx].setAttribute('data-real', empPlan.realPrice);
           }
-        }
-        if (Array.isArray(data.homepageConfig.heroCards)) {
-          const heroPriceEls = document.querySelectorAll('.hero-cards-grid .price-amount[data-real]');
-          data.homepageConfig.heroCards.forEach((hc, idx) => {
-            if (heroPriceEls[idx] && hc && hc.fromPrice) {
-              heroPriceEls[idx].setAttribute('data-real', hc.fromPrice);
-            }
-          });
-        }
-        updateAllPriceElements();
+        });
       }
-      renderPlans(currentCategory);
     }
+
+    if (data.homepageConfig) {
+      if (data.homepageConfig.defaultPriceMode === 'real' || data.homepageConfig.defaultPriceMode === 'sketch') {
+        currentPriceMode = data.homepageConfig.defaultPriceMode;
+        const btnSketch = document.getElementById('btnModeSketch');
+        const btnReal = document.getElementById('btnModeReal');
+        if (btnSketch && btnReal) {
+          btnSketch.classList.toggle('active', currentPriceMode === 'sketch');
+          btnReal.classList.toggle('active', currentPriceMode === 'real');
+        }
+      }
+      if (Array.isArray(data.homepageConfig.heroCards)) {
+        const heroPriceEls = document.querySelectorAll('.hero-cards-grid .price-amount[data-real]');
+        data.homepageConfig.heroCards.forEach((hc, idx) => {
+          if (heroPriceEls[idx] && hc && hc.fromPrice) {
+            heroPriceEls[idx].setAttribute('data-real', hc.fromPrice);
+          }
+        });
+      }
+    }
+
+    updateAllPriceElements();
+    renderPlans(currentCategory);
   } catch {
     // Fallback silencioso a PLANS_DATA estático si el navegador está sin red
   }

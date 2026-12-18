@@ -250,12 +250,93 @@ const PLANS_DATA = {
         '<strong>Sin permanencia</strong>: actívalo cuando quieras'
       ]
     }
+  ],
+  terminales: [
+    {
+      likesProductId: 'MC-DEV-ROUTER6',
+      family: 'Device',
+      outOfStock: false,
+      tag: 'Stock disponible',
+      tagClass: '',
+      title: 'Router Wi-Fi 6 AX3000 Menorca Connect',
+      subtitle: 'Cobertura total en viviendas amplias y paredes gruesas',
+      sketchPrice: 'XX,XX€',
+      realPrice: '59,00€',
+      featured: false,
+      btnClass: 'teal',
+      specs: [
+        '<strong>Wi-Fi 6 Doble Banda</strong> hasta 3.000 Mbps',
+        '<strong>4 puertos Gigabit</strong> + seguridad WPA3',
+        '<strong>Envío a domicilio</strong> o recogida en tienda',
+        '<strong>Pago único</strong> o sin cuota de alta'
+      ]
+    },
+    {
+      likesProductId: 'MC-DEV-YEALINK',
+      family: 'Device',
+      outOfStock: true,
+      tag: 'Sin stock temporal',
+      tagClass: 'tag-orange',
+      title: 'Teléfono IP Yealink T43U (Empresas)',
+      subtitle: 'Terminal SIP profesional para centralita virtual',
+      sketchPrice: 'XX,XX€',
+      realPrice: '89,00€',
+      featured: false,
+      btnClass: 'teal',
+      specs: [
+        '<strong>Compatible PBX Menorca</strong> plug & play',
+        '<strong>Audio HD</strong> y doble puerto Gigabit PoE',
+        '<strong>Aviso de stock</strong> automático al reponer',
+        '<strong>Soporte local</strong> de configuración incluido'
+      ]
+    }
+  ],
+  esim: [
+    {
+      likesProductId: '1900',
+      family: 'International',
+      extProductId: 'eurolink-30days-10gb',
+      outOfStock: false,
+      tag: 'eSIM Viaje Instantánea',
+      tagClass: 'tag-green',
+      title: 'eSIM Internacional Europa 10 GB',
+      subtitle: 'Conéctate al aterrizar sin cambiar tu tarjeta SIM',
+      sketchPrice: 'XX,XX€',
+      realPrice: '19,00€',
+      featured: true,
+      btnClass: 'green',
+      specs: [
+        '<strong>10 GB de datos</strong> válidos durante 30 días',
+        '<strong>Activación por QR</strong> inmediata en tu email',
+        '<strong>Cobertura multi-país</strong> en Europa y Reino Unido',
+        '<strong>Sin roaming inesperado</strong> ni contratos'
+      ]
+    }
   ]
 };
 
 let currentPriceMode = 'sketch'; // 'sketch' ('XX,XX€') or 'real' ('24,90€')
 let currentCategory = 'combos';
-const PANEL_BRIDGE_URL = 'https://panel.menorcaconnect.com/api/public/web-bridge';
+const isLocalHost =
+  window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+const PANEL_ORIGIN = isLocalHost
+  ? 'http://localhost:3758'
+  : 'https://panel.menorcaconnect.com';
+const PANEL_BRIDGE_URL = `${PANEL_ORIGIN}/api/public/web-bridge`;
+const PANEL_COVERAGE_URL = `${PANEL_ORIGIN}/api/public/coverage`;
+const PANEL_SIGNUP_URL = `${PANEL_ORIGIN}/api/public/signup`;
+
+let coverageSessionState = {
+  sessionId: '',
+  gescal: '',
+  addressLabel: '',
+  coverageDetails: null,
+};
+
+let wizardState = {
+  step: 1,
+  plan: null,
+};
 
 async function syncCatalogFromPanelDb() {
   try {
@@ -263,7 +344,7 @@ async function syncCatalogFromPanelDb() {
     if (!res.ok) return;
     const data = await res.json();
     if (data && data.ok && data.plansByCategory) {
-      ['combos', 'ofertas', 'fibra', 'movil', 'tv'].forEach((cat) => {
+      ['combos', 'ofertas', 'fibra', 'movil', 'tv', 'terminales', 'esim'].forEach((cat) => {
         if (Array.isArray(data.plansByCategory[cat]) && data.plansByCategory[cat].length > 0) {
           PLANS_DATA[cat] = data.plansByCategory[cat];
         }
@@ -304,30 +385,46 @@ function renderPlans(categoryKey) {
   const plans = PLANS_DATA[categoryKey] || PLANS_DATA.combos;
 
   container.innerHTML = plans
-    .map((plan) => {
+    .map((plan, idx) => {
       const displayPrice = currentPriceMode === 'sketch' ? plan.sketchPrice : plan.realPrice;
       const waText = encodeURIComponent(`Hola Menorca Connect, me interesa información sobre la tarifa: ${plan.title}`);
+      const isOutOfStock = Boolean(plan.outOfStock);
       return `
         <div class="plan-detail-card ${plan.featured ? 'featured' : ''}" data-category="${categoryKey}">
-          <div class="plan-tag ${plan.tagClass}">${plan.tag}</div>
+          <div class="plan-tag ${plan.tagClass || ''}">${isOutOfStock ? 'Sin stock' : (plan.tag || 'Menorca Connect')}</div>
           <div class="plan-header">
             <h3>${plan.title}</h3>
             <p>${plan.subtitle}</p>
           </div>
           <div class="plan-price-box">
             <span class="plan-price-val" data-sketch="${plan.sketchPrice}" data-real="${plan.realPrice}">${displayPrice}</span>
-            <span class="plan-price-meta">/mes · IVA incl.</span>
+            <span class="plan-price-meta">${categoryKey === 'terminales' || categoryKey === 'esim' ? 'pago único · IVA incl.' : '/mes · IVA incl.'}</span>
           </div>
           <ul class="plan-specs">
-            ${plan.specs.map((s) => `<li>${s}</li>`).join('')}
+            ${(plan.specs || []).map((s) => `<li>${s}</li>`).join('')}
           </ul>
-          <a href="https://wa.me/34671123456?text=${waText}" target="_blank" rel="noopener" class="plan-cta-btn ${plan.btnClass}" data-plan-title="${plan.title}">
-            Lo quiero por WhatsApp
-          </a>
+          <div class="plan-cta-group">
+            <button type="button" class="plan-cta-btn ${plan.btnClass || 'teal'}" data-open-signup="${idx}" ${isOutOfStock ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>
+              ${isOutOfStock ? 'Avisarme cuando haya stock' : 'Contratar Online'}
+            </button>
+            <a href="https://wa.me/34671123456?text=${waText}" target="_blank" rel="noopener" class="plan-cta-secondary" data-plan-title="${plan.title}">
+              Lo quiero por WhatsApp
+            </a>
+          </div>
         </div>
       `;
     })
     .join('');
+
+  container.querySelectorAll('[data-open-signup]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const planIdx = Number(btn.getAttribute('data-open-signup') || 0);
+      const selected = plans[planIdx];
+      if (selected && !selected.outOfStock) {
+        openSignupWizard(selected, categoryKey);
+      }
+    });
+  });
 
   container.querySelectorAll('[data-plan-title]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -400,15 +497,146 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 5. Coverage Form Submission -> Save in Panel DB (real_leads) + Direct WhatsApp Consultation
+  // 5. Coverage 3-step Checker (WEB-01) + Direct WhatsApp Consultation
   const coverageForm = document.getElementById('coverageForm');
+  const btnSearchAddress = document.getElementById('btnSearchAddress');
+  const addressResultsEl = document.getElementById('coverageAddressResults');
+  const buildingsStepEl = document.getElementById('coverageBuildingsStep');
+  const buildingSelectEl = document.getElementById('coverageBuildingSelect');
+  const btnConfirmCoverage = document.getElementById('btnConfirmCoverage');
+  const coverageResultBox = document.getElementById('coverageResultBox');
+
+  if (btnSearchAddress && addressResultsEl && buildingsStepEl && coverageResultBox) {
+    btnSearchAddress.addEventListener('click', async () => {
+      const label = document.getElementById('coverageAddress').value.trim();
+      if (!label) {
+        addressResultsEl.classList.remove('hidden');
+        addressResultsEl.innerHTML = '<div class="cov-error-msg">Escribe primero tu calle o municipio (ej. Maó, Ciutadella, Alaior...).</div>';
+        return;
+      }
+      btnSearchAddress.disabled = true;
+      btnSearchAddress.textContent = 'Buscando...';
+      buildingsStepEl.classList.add('hidden');
+      coverageResultBox.classList.add('hidden');
+
+      try {
+        const res = await fetch(
+          `${PANEL_COVERAGE_URL}?step=address&label=${encodeURIComponent(label)}`,
+          { mode: 'cors' }
+        );
+        const json = await res.json();
+        const items = (json && json.data && Array.isArray(json.data.items)) ? json.data.items : [];
+        coverageSessionState.sessionId = (json && json.data && json.data.sessionId) || '';
+        addressResultsEl.classList.remove('hidden');
+
+        if (items.length === 0) {
+          addressResultsEl.innerHTML = '<div class="cov-error-msg">No encontramos coincidencias exactas. Prueba con otro nombre de calle o consúltanos por WhatsApp.</div>';
+          return;
+        }
+
+        addressResultsEl.innerHTML = '<div class="cov-label">Selecciona tu dirección:</div>' +
+          items.map((item) => `
+            <button type="button" class="cov-addr-item" data-gescal="${item.gescal}" data-address="${item.address}">
+              ${item.address}
+            </button>
+          `).join('');
+
+        addressResultsEl.querySelectorAll('.cov-addr-item').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const gescal = btn.getAttribute('data-gescal') || '';
+            const addr = btn.getAttribute('data-address') || '';
+            coverageSessionState.gescal = gescal;
+            coverageSessionState.addressLabel = addr;
+            document.getElementById('coverageAddress').value = addr;
+
+            const bRes = await fetch(
+              `${PANEL_COVERAGE_URL}?step=buildings&gescal=${encodeURIComponent(gescal)}&sessionId=${encodeURIComponent(coverageSessionState.sessionId)}`,
+              { mode: 'cors' }
+            );
+            const bJson = await bRes.json();
+            const verticals = (bJson && bJson.data && Array.isArray(bJson.data.verticals)) ? bJson.data.verticals : [];
+            if (bJson && bJson.data && bJson.data.sessionId) {
+              coverageSessionState.sessionId = bJson.data.sessionId;
+            }
+            buildingSelectEl.innerHTML = verticals
+              .map((v) => `<option value="${v.id}">${v.label}</option>`)
+              .join('');
+            buildingsStepEl.classList.remove('hidden');
+          });
+        });
+      } catch {
+        addressResultsEl.classList.remove('hidden');
+        addressResultsEl.innerHTML = '<div class="cov-error-msg">No pudimos conectar con el verificador. Escríbenos por WhatsApp y te lo confirmamos en el acto.</div>';
+      } finally {
+        btnSearchAddress.disabled = false;
+        btnSearchAddress.textContent = 'Buscar calle';
+      }
+    });
+  }
+
+  if (btnConfirmCoverage && buildingSelectEl && coverageResultBox) {
+    btnConfirmCoverage.addEventListener('click', async () => {
+      const gescal37 = buildingSelectEl.value;
+      if (!gescal37) return;
+      btnConfirmCoverage.disabled = true;
+      btnConfirmCoverage.textContent = 'Verificando fibra...';
+      try {
+        const res = await fetch(PANEL_COVERAGE_URL, {
+          method: 'POST',
+          mode: 'cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gescal37,
+            sessionId: coverageSessionState.sessionId,
+          }),
+        });
+        const json = await res.json();
+        const valid = Boolean(json && json.data && json.data.valid);
+        const cov = (json && json.data && json.data.coverage) || {};
+        coverageSessionState.coverageDetails = cov;
+        const isNeba = Boolean(cov.isNeba);
+        const productsCount = (json && json.data && Array.isArray(json.data.products)) ? json.data.products.length : 0;
+
+        coverageResultBox.classList.remove('hidden');
+        if (valid) {
+          coverageResultBox.innerHTML = `
+            <span class="${isNeba ? 'cov-badge-neba' : 'cov-badge-ftth'}">
+              ${isNeba ? 'Cobertura Fibra Indirecta (NEBA)' : 'Fibra Directa Menorca Connect (FTTH 1 Gb)'}
+            </span>
+            <div><strong>¡Tienes cobertura confirmada!</strong> ${productsCount} tarifas de fibra disponibles en <em>${coverageSessionState.addressLabel}</em>.</div>
+            <button type="button" class="wiz-btn-primary" id="btnStartOrderFromCoverage">Contratar Online Ahora →</button>
+          `;
+          const startBtn = document.getElementById('btnStartOrderFromCoverage');
+          if (startBtn) {
+            startBtn.addEventListener('click', () => {
+              const firstFiber = (PLANS_DATA.combos && PLANS_DATA.combos[0]) || (PLANS_DATA.fibra && PLANS_DATA.fibra[0]);
+              openSignupWizard(firstFiber, 'combos', coverageSessionState.addressLabel);
+            });
+          }
+          sendLeadToPanelDb({
+            fullName: `Cobertura Verificada (${cov.city || 'Menorca'})`,
+            phone: document.getElementById('coveragePhone').value.trim(),
+            address: coverageSessionState.addressLabel,
+            source: 'web_menorcaconnect_cobertura_real',
+            notes: `Cobertura ${isNeba ? 'NEBA' : 'FTTH Directa'} verificada en ${coverageSessionState.addressLabel}`,
+          });
+        } else {
+          coverageResultBox.innerHTML = '<div class="cov-error-msg">No aparece fibra directa automática en este portal. Déjanos tu teléfono y lo revisamos manualmente con despliegue.</div>';
+        }
+      } finally {
+        btnConfirmCoverage.disabled = false;
+        btnConfirmCoverage.textContent = 'Confirmar Cobertura Exacta';
+      }
+    });
+  }
+
   if (coverageForm) {
     coverageForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const address = document.getElementById('coverageAddress').value.trim();
       const phone = document.getElementById('coveragePhone').value.trim();
       sendLeadToPanelDb({
-        fullName: `Consulta Cobertura (${phone})`,
+        fullName: `Consulta Cobertura (${phone || 'Web'})`,
         phone,
         address,
         source: 'web_menorcaconnect_cobertura',
@@ -421,6 +649,225 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 6. Hydrate tariffs live from panel.menorcaconnect.com (Supabase real_products)
+  // 6. Initialize Signup Wizard (WEB-03..05)
+  initSignupWizard();
+
+  // 7. Hydrate tariffs live from panel.menorcaconnect.com (Supabase real_products)
   syncCatalogFromPanelDb();
 });
+
+function inferLikesFamily(categoryKey, plan) {
+  if (plan && plan.family) return plan.family;
+  switch (categoryKey) {
+    case 'fibra':
+    case 'combos':
+    case 'ofertas':
+      return 'Fiber';
+    case 'movil':
+      return 'Mobile';
+    case 'tv':
+      return 'TV';
+    case 'terminales':
+      return 'Device';
+    case 'esim':
+      return 'International';
+    default:
+      return 'Fiber';
+  }
+}
+
+function setWizardStep(step) {
+  wizardState.step = step;
+  document.querySelectorAll('#signupWizardForm .wiz-panel').forEach((panel) => {
+    panel.classList.toggle('hidden', Number(panel.getAttribute('data-panel')) !== step);
+  });
+  document.querySelectorAll('#wizStepIndicators .wiz-step').forEach((ind) => {
+    ind.classList.toggle('active', Number(ind.getAttribute('data-step')) <= step);
+  });
+}
+
+function openSignupWizard(plan, categoryKey, prefillAddress) {
+  const modal = document.getElementById('signupWizardModal');
+  if (!modal) return;
+  wizardState.plan = {
+    ...(plan || {}),
+    categoryKey: categoryKey || 'combos',
+    inferredFamily: inferLikesFamily(categoryKey, plan),
+  };
+  const summaryEl = document.getElementById('wizSelectedPlanSummary');
+  if (summaryEl) {
+    summaryEl.textContent = `Tarifa seleccionada: ${wizardState.plan.title || 'Menorca Connect'} · ${wizardState.plan.realPrice || ''}`;
+  }
+  const addrInput = document.getElementById('wizAddress');
+  if (addrInput && (prefillAddress || coverageSessionState.addressLabel)) {
+    addrInput.value = prefillAddress || coverageSessionState.addressLabel;
+  }
+  const errBox = document.getElementById('wizErrorBox');
+  if (errBox) errBox.classList.add('hidden');
+  setWizardStep(1);
+  modal.classList.remove('hidden');
+}
+
+function initSignupWizard() {
+  const modal = document.getElementById('signupWizardModal');
+  const btnClose = document.getElementById('btnCloseSignupWizard');
+  const portSelect = document.getElementById('wizPortability');
+  const portNumWrap = document.getElementById('wizPortNumberWrap');
+  const portDonorWrap = document.getElementById('wizPortDonorWrap');
+  const form = document.getElementById('signupWizardForm');
+
+  if (!modal || !form) return;
+
+  if (btnClose) {
+    btnClose.addEventListener('click', () => modal.classList.add('hidden'));
+  }
+
+  if (portSelect && portNumWrap && portDonorWrap) {
+    portSelect.addEventListener('change', () => {
+      const isPort = portSelect.value === 'true';
+      portNumWrap.classList.toggle('hidden', !isPort);
+      portDonorWrap.classList.toggle('hidden', !isPort);
+    });
+  }
+
+  const btnNext1 = document.getElementById('btnWizNext1');
+  if (btnNext1) {
+    btnNext1.addEventListener('click', () => {
+      const reqIds = ['wizFiscalId', 'wizName', 'wizEmail', 'wizPhone', 'wizAddress'];
+      for (const id of reqIds) {
+        const el = document.getElementById(id);
+        if (el && !el.value.trim()) {
+          el.focus();
+          el.reportValidity();
+          return;
+        }
+      }
+      setWizardStep(2);
+    });
+  }
+
+  const btnPrev2 = document.getElementById('btnWizPrev2');
+  const btnNext2 = document.getElementById('btnWizNext2');
+  const btnPrev3 = document.getElementById('btnWizPrev3');
+  if (btnPrev2) btnPrev2.addEventListener('click', () => setWizardStep(1));
+  if (btnNext2) btnNext2.addEventListener('click', () => setWizardStep(3));
+  if (btnPrev3) btnPrev3.addEventListener('click', () => setWizardStep(2));
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btnSubmit = document.getElementById('btnWizSubmit');
+    const errBox = document.getElementById('wizErrorBox');
+    if (errBox) errBox.classList.add('hidden');
+    if (btnSubmit) {
+      btnSubmit.disabled = true;
+      btnSubmit.textContent = 'Tramitando alta...';
+    }
+
+    try {
+      const fiscalId = document.getElementById('wizFiscalId').value.trim().toUpperCase();
+      const customerType = document.getElementById('wizCustomerType').value;
+      const name = document.getElementById('wizName').value.trim();
+      const surname = document.getElementById('wizSurname').value.trim();
+      const email = document.getElementById('wizEmail').value.trim();
+      const contactPhone = document.getElementById('wizPhone').value.trim();
+      const address = document.getElementById('wizAddress').value.trim();
+      const iban = document.getElementById('wizIban').value.trim();
+      const portability = document.getElementById('wizPortability').value === 'true';
+      const portLineNumber = document.getElementById('wizPortLineNumber').value.trim();
+      const donorOperatorId = document.getElementById('wizDonorOperator').value.trim();
+      const isEsim = document.getElementById('wizSimType').value === 'esim';
+      const digitalSignature = document.getElementById('wizDigitalSignature').checked;
+      const kyc = document.getElementById('wizKyc').checked;
+      const sendPaymentLink = document.getElementById('wizPaymentLink').checked;
+
+      const plan = wizardState.plan || {};
+      const productItem = {
+        productId: plan.likesProductId || plan.sku || 'MC-COMBO-600-50',
+        family: plan.inferredFamily || 'Fiber',
+        portability,
+        eSim: isEsim,
+        eSimEmail: isEsim ? email : undefined,
+        ...(portability && portLineNumber ? { lineNumber: portLineNumber } : {}),
+        ...(portability && donorOperatorId ? { donorOperatorId } : {}),
+        ...(plan.extProductId ? { extProductId: plan.extProductId } : {}),
+        ...(coverageSessionState.coverageDetails ? { coverage: coverageSessionState.coverageDetails } : {}),
+      };
+
+      const res = await fetch(PANEL_SIGNUP_URL, {
+        method: 'POST',
+        mode: 'cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          coverageAddress: address,
+          sendPaymentLink,
+          sendWhatsapp: sendPaymentLink,
+          customer: {
+            fiscalId,
+            customerType,
+            paymentMethod: iban ? 'SEPA CORE' : 'NO',
+            iban: iban || undefined,
+            name,
+            firstSurname: surname || undefined,
+            email,
+            contactPhone,
+            billingAddress: {
+              street: address,
+              postalCode: '07701',
+              cityName: 'Menorca',
+              provinceName: 'Illes Balears',
+              country: 'ES',
+            },
+          },
+          signup: {
+            fiscalId,
+            digitalSignature,
+            kyc,
+            products: [productItem],
+          },
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        if (errBox) {
+          errBox.textContent = json.error || 'No se pudo completar el pedido. Revisa los datos e inténtalo de nuevo.';
+          errBox.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const confirmBox = document.getElementById('wizConfirmBox');
+      if (confirmBox) {
+        confirmBox.innerHTML = `
+          <div class="cov-result-box">
+            <span class="cov-badge-ftth">Pedido registrado correctamente</span>
+            <h4 style="font-size:17px;font-weight:800;">¡Gracias, ${name}! Tu pedido ${json.orderId} está en marcha</h4>
+            <p style="margin:0;color:#29435c;">
+              Estado actual: <strong>${json.status}</strong>. Hemos enviado el seguimiento y las instrucciones de firma a <strong>${email}</strong>.
+              ${json.paymentLinkResult && json.paymentLinkResult.ok ? 'También te hemos enviado el enlace seguro de pago.' : ''}
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;">
+              <a href="https://mi.menorcaconnect.com" target="_blank" rel="noopener" class="wiz-btn-primary">Ir a Mi Menorca Connect →</a>
+              <button type="button" class="wiz-btn-secondary" id="btnWizDoneClose">Cerrar</button>
+            </div>
+          </div>
+        `;
+        setWizardStep(4);
+        const doneBtn = document.getElementById('btnWizDoneClose');
+        if (doneBtn) {
+          doneBtn.addEventListener('click', () => modal.classList.add('hidden'));
+        }
+      }
+    } catch {
+      if (errBox) {
+        errBox.textContent = 'Error de conexión al enviar tu contratación. Prueba de nuevo o contáctanos por WhatsApp.';
+        errBox.classList.remove('hidden');
+      }
+    } finally {
+      if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = 'Confirmar Pedido Online';
+      }
+    }
+  });
+}

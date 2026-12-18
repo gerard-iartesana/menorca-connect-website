@@ -46,10 +46,18 @@
         <a href="#tarifas" data-filter="combos" class="nav-link">Fibra + Móvil</a>
         <a href="#empresas" class="nav-link">Empresas</a>
         <a href="#contacto" class="nav-link">Contacto</a>
+        <a href="https://mi.menorcaconnect.com" target="_blank" rel="noopener" class="nav-link nav-link-client">Área Cliente · Mi Menorca</a>
       </nav>
 
       <!-- Header Right Actions -->
       <div class="header-actions">
+        <a href="https://mi.menorcaconnect.com" target="_blank" rel="noopener" class="header-client-btn" aria-label="Acceder a Mi Menorca Connect (Área Cliente)">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span>Mi Menorca</span>
+        </a>
         <a href="https://wa.me/34671123456?text=Hola%20Menorca%20Connect,%20me%20gustar%C3%ADa%20recibir%20informaci%C3%B3n%20sobre%20vuestras%20tarifas" target="_blank" rel="noopener" class="header-whatsapp-btn">
           <span class="wa-icon-wrap">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -415,6 +423,8 @@
         <button class="tariff-tab" data-tab="fibra" role="tab">Solo Fibra</button>
         <button class="tariff-tab" data-tab="movil" role="tab">Móvil 5G</button>
         <button class="tariff-tab" data-tab="tv" role="tab">Menorca TV</button>
+        <button class="tariff-tab" data-tab="terminales" role="tab">Terminales y Routers</button>
+        <button class="tariff-tab" data-tab="esim" role="tab">eSIM Viaje</button>
       </div>
 
       <!-- Dynamic Plans Grid -->
@@ -505,15 +515,25 @@
         <div class="coverage-right">
           <div class="coverage-checker-card">
             <h3>Comprueba tu cobertura ahora</h3>
-            <p>Indícanos tu calle o municipio y te confirmamos velocidad disponible en menos de 2 minutos.</p>
+            <p>Busca tu calle y selecciona portal y piso para verificar en segundos si tienes fibra directa FTTH o NEBA en Menorca.</p>
             <form id="coverageForm" class="coverage-form">
-              <input type="text" id="coverageAddress" placeholder="Ej: Carrer Nou 14, Maó / Ciutadella..." required />
-              <input type="tel" id="coveragePhone" placeholder="Tu teléfono o WhatsApp" required />
-              <button type="submit" class="btn-check-coverage">
-                Consultar Cobertura Gratis
+              <div class="cov-search-row">
+                <input type="text" id="coverageAddress" placeholder="Ej: Maó, Ciutadella, Carrer Nou..." required />
+                <button type="button" id="btnSearchAddress" class="cov-btn-search">Buscar calle</button>
+              </div>
+              <div id="coverageAddressResults" class="cov-step-box hidden"></div>
+              <div id="coverageBuildingsStep" class="cov-step-box hidden">
+                <label class="cov-label" for="coverageBuildingSelect">Selecciona tu portal, escalera o piso:</label>
+                <select id="coverageBuildingSelect" class="cov-select"></select>
+                <button type="button" id="btnConfirmCoverage" class="btn-check-coverage">Confirmar Cobertura Exacta</button>
+              </div>
+              <div id="coverageResultBox" class="cov-result-box hidden"></div>
+              <input type="tel" id="coveragePhone" placeholder="Tu teléfono o WhatsApp (opcional para aviso)" />
+              <button type="submit" class="btn-check-coverage btn-check-secondary">
+                O consultar directo por WhatsApp
               </button>
             </form>
-            <small class="coverage-note">🔒 Respuesta directa de un técnico local en Menorca. Sin llamadas comerciales molestas.</small>
+            <small class="coverage-note">🔒 Comprobación real sin compromiso y sin llamadas comerciales molestas.</small>
           </div>
         </div>
       </div>
@@ -626,6 +646,7 @@
             <li><a href="#tarifas" data-select-tab="tv">Menorca Connect TV</a></li>
             <li><a href="#tarifas" data-select-tab="combos">Combos Fibra + Móvil</a></li>
             <li><a href="#empresas">Soluciones Empresas</a></li>
+            <li><a href="https://mi.menorcaconnect.com" target="_blank" rel="noopener">Mi Menorca Connect (Área Cliente)</a></li>
           </ul>
         </div>
 
@@ -659,6 +680,145 @@
       </div>
     </div>
   </footer>
+
+  <!-- MODAL WIZARD DE CONTRATACIÓN ONLINE (WEB-03, WEB-04, WEB-05) -->
+  <div id="signupWizardModal" class="mc-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="signupWizardTitle">
+    <div class="mc-modal-card">
+      <div class="mc-modal-header">
+        <div>
+          <span class="mc-modal-eyebrow">CONTRATACIÓN 100% ONLINE · SIN PERMANENCIA</span>
+          <h3 id="signupWizardTitle">Contratar Tarifa Menorca Connect</h3>
+        </div>
+        <button type="button" id="btnCloseSignupWizard" class="mc-modal-close" aria-label="Cerrar asistente">✕</button>
+      </div>
+
+      <div class="mc-selected-plan-pill" id="wizSelectedPlanSummary"></div>
+
+      <div class="mc-wizard-steps" id="wizStepIndicators">
+        <span class="wiz-step active" data-step="1">1. Titular</span>
+        <span class="wiz-step" data-step="2">2. Línea y SIM</span>
+        <span class="wiz-step" data-step="3">3. Firma y Pago</span>
+      </div>
+
+      <form id="signupWizardForm" class="mc-wizard-form">
+        <!-- PASO 1: TITULAR -->
+        <div class="wiz-panel" data-panel="1">
+          <div class="mc-wizard-grid">
+            <div>
+              <label>Tipo de cliente</label>
+              <select id="wizCustomerType">
+                <option value="Residential">Particular</option>
+                <option value="Freelance">Autónomo</option>
+                <option value="Society">Empresa (CIF + Representante)</option>
+              </select>
+            </div>
+            <div>
+              <label>NIF / NIE / CIF</label>
+              <input type="text" id="wizFiscalId" placeholder="Ej. 41512392K" required />
+            </div>
+            <div>
+              <label>Nombre / Razón social</label>
+              <input type="text" id="wizName" placeholder="Ej. Marc" required />
+            </div>
+            <div>
+              <label>Apellidos</label>
+              <input type="text" id="wizSurname" placeholder="Ej. Pons Sintes" />
+            </div>
+            <div>
+              <label>Email (para contrato y seguimiento)</label>
+              <input type="email" id="wizEmail" placeholder="tuemail@menorca.es" required />
+            </div>
+            <div>
+              <label>Teléfono móvil de contacto</label>
+              <input type="tel" id="wizPhone" placeholder="671000000" required />
+            </div>
+            <div class="wiz-full">
+              <label>Dirección completa en Menorca (Calle, número, piso, municipio)</label>
+              <input type="text" id="wizAddress" placeholder="Carrer de ses Moreres, 18 · 07701 Maó" required />
+            </div>
+            <div class="wiz-full">
+              <label>Cuenta bancaria IBAN (opcional para domiciliación SEPA)</label>
+              <input type="text" id="wizIban" placeholder="ES91 2100 0418 4502 0005 1332" />
+            </div>
+          </div>
+          <div class="mc-wizard-actions">
+            <button type="button" class="wiz-btn-primary" id="btnWizNext1">Continuar a Línea y SIM →</button>
+          </div>
+        </div>
+
+        <!-- PASO 2: LÍNEA, PORTABILIDAD Y SIM / eSIM -->
+        <div class="wiz-panel hidden" data-panel="2">
+          <div class="mc-wizard-grid">
+            <div>
+              <label>Modalidad de línea</label>
+              <select id="wizPortability">
+                <option value="false">Número Nuevo</option>
+                <option value="true">Portabilidad (conservar mi número actual)</option>
+              </select>
+            </div>
+            <div id="wizPortNumberWrap" class="hidden">
+              <label>Número actual a portar</label>
+              <input type="tel" id="wizPortLineNumber" placeholder="671842190" />
+            </div>
+            <div id="wizPortDonorWrap" class="hidden">
+              <label>Operador actual (donante)</label>
+              <input type="text" id="wizDonorOperator" placeholder="Ej. Movistar, Vodafone, Orange..." />
+            </div>
+            <div>
+              <label>Tipo de tarjeta SIM</label>
+              <select id="wizSimType">
+                <option value="esim">eSIM Digital Instantánea (QR al email)</option>
+                <option value="physical">Tarjeta SIM Física (envío a casa)</option>
+              </select>
+            </div>
+            <div class="wiz-full">
+              <label>Foto o PDF de DNI / NIE / CIF (cámara del móvil o archivo)</label>
+              <input type="file" id="wizDocFile" accept="image/*,.pdf" capture="environment" />
+            </div>
+          </div>
+          <div class="mc-wizard-actions">
+            <button type="button" class="wiz-btn-secondary" id="btnWizPrev2">← Atrás</button>
+            <button type="button" class="wiz-btn-primary" id="btnWizNext2">Continuar a Firma y Pago →</button>
+          </div>
+        </div>
+
+        <!-- PASO 3: FIRMA DIGITAL Y ENLACE DE PAGO -->
+        <div class="wiz-panel hidden" data-panel="3">
+          <div class="mc-checks-stack">
+            <label class="mc-check-card">
+              <input type="checkbox" id="wizDigitalSignature" checked />
+              <div>
+                <strong>Firma Digital del Contrato PDF desde el Móvil</strong>
+                <small>Generamos el contrato oficial con las condiciones exactas de tu tarifa y te enviamos el enlace de firma.</small>
+              </div>
+            </label>
+            <label class="mc-check-card">
+              <input type="checkbox" id="wizKyc" />
+              <div>
+                <strong>Activar verificación automática de identidad (KYC)</strong>
+                <small>Reconocimiento automático del documento al firmar desde el móvil.</small>
+              </div>
+            </label>
+            <label class="mc-check-card">
+              <input type="checkbox" id="wizPaymentLink" checked />
+              <div>
+                <strong>Enviar enlace seguro de método de pago (Email y WhatsApp)</strong>
+                <small>Registra tu tarjeta o mandato SEPA de forma segura sin dar datos por teléfono.</small>
+              </div>
+            </label>
+          </div>
+          <div id="wizErrorBox" class="cov-error-msg hidden"></div>
+          <div class="mc-wizard-actions">
+            <button type="button" class="wiz-btn-secondary" id="btnWizPrev3">← Atrás</button>
+            <button type="submit" class="wiz-btn-primary" id="btnWizSubmit">Confirmar Pedido Online</button>
+          </div>
+        </div>
+
+        <!-- CONFIRMACIÓN -->
+        <div class="wiz-panel hidden" data-panel="4" id="wizConfirmBox"></div>
+      </form>
+    </div>
+  </div>
 
   <!-- FLOATING GLOSSY WHATSAPP BUTTON (Exact match to bottom-right of sketch) -->
   <a href="https://wa.me/34671123456?text=Hola%20Menorca%20Connect,%20me%20gustar%C3%ADa%20consultar%20las%20tarifas" target="_blank" rel="noopener" class="floating-whatsapp-orb" aria-label="Hablar por WhatsApp con Menorca Connect">

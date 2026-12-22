@@ -769,10 +769,11 @@
               <input type="text" id="wizDonorOperator" placeholder="Ej. Movistar, Vodafone, Orange..." />
             </div>
             <div>
-              <label>Tipo de tarjeta SIM</label>
+              <label>Entrega / tipo de tarjeta SIM</label>
               <select id="wizSimType">
+                <option value="office" selected>Recogida en oficina Menorca Connect (por defecto)</option>
+                <option value="shipping">Envío de SIM física a domicilio (opcional)</option>
                 <option value="esim">eSIM Digital Instantánea (QR al email)</option>
-                <option value="physical">Tarjeta SIM Física (envío a casa)</option>
               </select>
             </div>
             <div class="wiz-full">
@@ -799,15 +800,15 @@
             <label class="mc-check-card">
               <input type="checkbox" id="wizKyc" />
               <div>
-                <strong>Activar verificación automática de identidad (KYC)</strong>
-                <small>Reconocimiento automático del documento al firmar desde el móvil.</small>
+                <strong>Verificación automática de identidad (KYC · opcional)</strong>
+                <small>Desactivada por defecto. Solo necesaria si se solicita validación automática por móvil.</small>
               </div>
             </label>
             <label class="mc-check-card">
-              <input type="checkbox" id="wizPaymentLink" checked />
+              <input type="checkbox" id="wizPaymentLink" />
               <div>
-                <strong>Enviar enlace seguro de método de pago (Email y WhatsApp)</strong>
-                <small>Registra tu tarjeta o mandato SEPA de forma segura sin dar datos por teléfono.</small>
+                <strong>Solicitar enlace de pago online (opcional)</strong>
+                <small>Desactivado por defecto: Menorca Connect gestiona la facturación desde su propia plataforma.</small>
               </div>
             </label>
           </div>
@@ -832,6 +833,6 @@
     </svg>
   </a>
 
-  <script src="app.js?v=20261218"></script>
+  <script src="app.js?v=20261222"></script>
 </body>
 </html>

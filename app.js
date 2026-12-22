@@ -819,7 +819,8 @@ function initSignupWizard() {
       const portability = document.getElementById('wizPortability').value === 'true';
       const portLineNumber = document.getElementById('wizPortLineNumber').value.trim();
       const donorOperatorId = document.getElementById('wizDonorOperator').value.trim();
-      const isEsim = document.getElementById('wizSimType').value === 'esim';
+      const simDeliveryMode = document.getElementById('wizSimType').value || 'office';
+      const isEsim = simDeliveryMode === 'esim';
       const digitalSignature = document.getElementById('wizDigitalSignature').checked;
       const kyc = document.getElementById('wizKyc').checked;
       const sendPaymentLink = document.getElementById('wizPaymentLink').checked;
@@ -843,6 +844,9 @@ function initSignupWizard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           coverageAddress: address,
+          planTitle: plan.title || '',
+          planPrice: plan.realPrice || '',
+          simDeliveryMode,
           sendPaymentLink,
           sendWhatsapp: sendPaymentLink,
           customer: {
@@ -887,8 +891,12 @@ function initSignupWizard() {
             <span class="cov-badge-ftth">Pedido registrado correctamente</span>
             <h4 style="font-size:17px;font-weight:800;">¡Gracias, ${name}! Tu pedido ${json.orderId} está en marcha</h4>
             <p style="margin:0;color:#29435c;">
-              Estado actual: <strong>${json.status}</strong>. Hemos enviado el seguimiento y las instrucciones de firma a <strong>${email}</strong>.
-              ${json.paymentLinkResult && json.paymentLinkResult.ok ? 'También te hemos enviado el enlace seguro de pago.' : ''}
+              Estado actual: <strong>${json.status}</strong>. ${
+                json.emailSummary && json.emailSummary.customerEmailSent
+                  ? `Te hemos enviado una copia de confirmación por correo a <strong>${email}</strong>.`
+                  : `Hemos registrado tu seguimiento para <strong>${email}</strong>.`
+              }
+              ${json.paymentLinkResult && json.paymentLinkResult.ok ? ' También te hemos enviado el enlace seguro de pago.' : ''}
             </p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;">
               <a href="https://mi.menorcaconnect.com" target="_blank" rel="noopener" class="wiz-btn-primary">Ir a Mi Menorca Connect →</a>
